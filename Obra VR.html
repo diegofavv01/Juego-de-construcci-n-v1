@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<title>Obra VR</title>
+<meta name="claude:search" content="Juego de construcción en realidad virtual con WebXR. Estás en un claro con pasto, pinos y nubes. Sacas piezas con una pistola de spawn, las agarras con tus manos, las apilas donde quieras y las unes con un taladro que pone tornillos al mantener el gatillo cerca de la pieza.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&family=Barlow:wght@400;600&display=swap">
+<style>
+:root{--bg:#1d2329;--ink:#eef0f2;--acc:#f5b700;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+#intro{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(20,25,30,.8);overflow:auto}
+#intro[hidden]{display:none}
+.card{max-width:500px;margin:16px;padding:26px;border-left:8px solid var(--acc);background:var(--bg)}
+h1{font:700 56px/1 'Barlow Condensed',sans-serif;margin:0 0 12px}
+button{font:700 22px 'Barlow Condensed',sans-serif;padding:12px 24px;border:0;background:var(--acc);color:#1d2329;cursor:pointer}
+button:focus-visible{outline:3px solid var(--ink)}
+p,li{color:#d3d9df}ul{padding-left:18px;margin:8px 0 16px}#note{color:#ff8a80;font-size:14px}
+#vrbtn{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:5;padding:16px 34px;font-size:26px}#vrbtn[hidden]{display:none}
+#vrmsg{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);z-index:5;width:max-content;max-width:90%;background:#1d2329;color:#ffb4ab;padding:10px 16px;font-size:16px;border-left:6px solid #f5b700}#vrmsg[hidden]{display:none}
+</style></head><body>
+<button id="vrbtn">Entrar en VR</button><div id="vrmsg" hidden></div>
+<div id="intro"><div class="card">
+<h1>Obra VR</h1>
+<p>Estás en un claro con una mesa de trabajo. Saca piezas con la pistola, agárralas con las manos y únelas con tornillos.</p>
+<ul><li>Agarra con el gatillo o el agarre (grip).</li>
+<li>Pistola: agárrala con el grip y aprieta el gatillo para sacar una pieza. A/X y B/Y cambian de pieza.</li>
+<li>Taladro: agárralo con el gatillo, acerca la punta a una pieza y mantén el gatillo.</li>
+<li>Stick izquierdo camina, stick derecho gira.</li></ul>
+<button id="vr">Entrar en VR</button><p id="note"></p></div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+addEventListener('error',e=>{const n=document.getElementById('note');if(n)n.textContent='Error: '+e.message});
+const $=id=>document.getElementById(id),rnd=(a,b)=>a+Math.random()*(b-a),V=(x,y,z)=>new THREE.Vector3(x,y,z);
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);
+renderer.outputEncoding=THREE.sRGBEncoding;renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.shadowMap.enabled=true;renderer.xr.enabled=true;document.body.appendChild(renderer.domElement);
+const scene=new THREE.Scene();scene.fog=new THREE.Fog(0xcfe0ea,50,170);
+const rig=new THREE.Group();rig.position.set(0,0,1.3);scene.add(rig);
+const cam=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,.03,500);cam.position.y=1.7;rig.add(cam);
+scene.add(new THREE.HemisphereLight(0xcfe6ff,0x5a6b3a,.9));
+const sun=new THREE.DirectionalLight(0xfff0d8,2.2);sun.position.set(14,26,10);sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);const sc=sun.shadow.camera;sc.left=sc.bottom=-14;sc.right=sc.top=14;sc.far=70;sun.shadow.bias=-.0005;scene.add(sun);
+function ct(w,h,f){const c=document.createElement('canvas');c.width=w;c.height=h;f(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=8;t.encoding=THREE.sRGBEncoding;return t}
+function speck(g,w,h,n,a){for(let i=0;i<n;i++){const v=rnd(0,255)|0;g.fillStyle=`rgba(${v},${v},${v},${a})`;g.fillRect(rnd(0,w),rnd(0,h),rnd(1,3),rnd(1,3))}}
+const T={
+brick:ct(256,256,(g,w,h)=>{g.fillStyle='#bdb6aa';g.fillRect(0,0,w,h);for(let r=0;r<8;r++)for(let c=-1;c<5;c++){g.fillStyle=`hsl(${rnd(8,18)},${rnd(45,60)}%,${rnd(32,42)}%)`;g.fillRect(c*64+(r%2?32:0)+2,r*32+2,60,28)}speck(g,w,h,2500,.12)}),
+conc:ct(256,256,(g,w,h)=>{g.fillStyle='#a4a39e';g.fillRect(0,0,w,h);speck(g,w,h,7000,.15)}),
+wood:ct(256,256,(g,w,h)=>{for(let i=0;i<16;i++){g.fillStyle=`hsl(${rnd(28,34)},${rnd(40,50)}%,${rnd(32,44)}%)`;g.fillRect(0,i*16,w,16)}g.strokeStyle='rgba(60,35,15,.35)';for(let i=0;i<60;i++){const y=rnd(0,h);g.beginPath();g.moveTo(0,y);g.lineTo(w,y+rnd(-3,3));g.stroke()}}),
+tile:ct(256,256,(g,w,h)=>{g.fillStyle='#4a2a22';g.fillRect(0,0,w,h);for(let r=0;r<8;r++)for(let c=-1;c<5;c++){g.fillStyle=`hsl(${rnd(10,16)},${rnd(50,62)}%,${rnd(30,40)}%)`;g.fillRect(c*52+(r%2?26:0)+2,r*32+2,48,28)}speck(g,w,h,2000,.1)}),
+grass:ct(256,256,(g,w,h)=>{g.fillStyle='#4e7b34';g.fillRect(0,0,w,h);for(let i=0;i<5000;i++){g.fillStyle=`hsl(${rnd(85,110)},${rnd(40,60)}%,${rnd(22,40)}%)`;g.fillRect(rnd(0,w),rnd(0,h),1.5,rnd(3,7))}}),
+sky:ct(2,256,(g,w,h)=>{const q=g.createLinearGradient(0,0,0,h);q.addColorStop(0,'#4f86c0');q.addColorStop(.55,'#a9cde8');q.addColorStop(1,'#e8eef0');g.fillStyle=q;g.fillRect(0,0,w,h)}),
+board:ct(1024,560,(g)=>{g.fillStyle='#1d2329';g.fillRect(0,0,1024,560);g.fillStyle='#f5b700';g.fillRect(0,0,16,560);g.fillStyle='#eef0f2';g.font='bold 54px sans-serif';g.fillText('Cómo se juega',50,80);g.font='32px sans-serif';
+['Agarra con el gatillo o el grip.','Pistola: agárrala con el grip y aprieta el gatillo','para sacar una pieza. A/X y B/Y cambian de pieza.','Taladro: agárralo con el gatillo, acerca la punta','a una pieza y mantén el gatillo para poner el tornillo.','Un tornillo une las piezas que se tocan.','Stick izquierdo: caminar. Stick derecho: girar.'].forEach((t,i)=>g.fillText(t,50,150+i*55))})};
+function mat(t,r,rx,ry){t.repeat.set(rx,ry);return new THREE.MeshStandardMaterial({map:t,roughness:r})}
+const M={brick:mat(T.brick,.9,1,1),conc:mat(T.conc,.95,1,1),wood:mat(T.wood,.7,1,1),tile:mat(T.tile,.6,2,2),
+glass:new THREE.MeshStandardMaterial({color:0x7fb4d6,transparent:true,opacity:.45,roughness:.05,metalness:.1})};
+scene.add(new THREE.Mesh(new THREE.SphereGeometry(300,16,16),new THREE.MeshBasicMaterial({side:THREE.BackSide,fog:false,map:T.sky})));
+T.grass.repeat.set(80,80);
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(300,300),new THREE.MeshStandardMaterial({map:T.grass,roughness:1}));
+ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+const NT=110,tr=new THREE.InstancedMesh(new THREE.CylinderGeometry(.25,.38,4,6),new THREE.MeshStandardMaterial({color:0x4a3322,roughness:1}),NT),
+gm=new THREE.MeshStandardMaterial({color:0x1f5a2e,roughness:1}),cn=[0,1,2].map(i=>new THREE.InstancedMesh(new THREE.ConeGeometry(2.6-i*.7,3.4,8),gm,NT)),mt=new THREE.Matrix4();
+for(let i=0;i<NT;i++){const a=rnd(0,6.283),r=rnd(18,80),s=rnd(.8,1.7),x=Math.cos(a)*r,z=Math.sin(a)*r;
+mt.makeScale(s,s,s).setPosition(x,2*s,z);tr.setMatrixAt(i,mt);cn.forEach((c,j)=>{mt.makeScale(s,s,s).setPosition(x,(3.6+j*1.7)*s,z);c.setMatrixAt(i,mt)})}
+scene.add(tr,...cn);
+const cm=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.92,fog:false}),clouds=[];
+for(let i=0;i<16;i++){const c=new THREE.Group();for(let j=0;j<6;j++){const s=new THREE.Mesh(new THREE.SphereGeometry(rnd(4,8),8,6),cm);s.position.set(rnd(-9,9),rnd(-1,2),rnd(-4,4));s.scale.y=.5;c.add(s)}c.position.set(rnd(-150,150),rnd(45,70),rnd(-150,150));scene.add(c);clouds.push(c)}
+function bx(w,h,d,m,x=0,y=0,z=0){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;return o}
+function cyl(r,l,m,x,y,z){const g=new THREE.CylinderGeometry(r,r,l,12);g.rotateX(Math.PI/2);const o=new THREE.Mesh(g,m);o.position.set(x,y,z);o.castShadow=true;return o}
+scene.add(bx(1.8,.05,.8,M.wood,0,.875,0));[[-.85,-.35],[.85,-.35],[-.85,.35],[.85,.35]].forEach(([x,z])=>scene.add(bx(.06,.85,.06,M.wood,x,.425,z)));
+const statics=[new THREE.Box3(V(-.9,.85,-.4),V(.9,.9,.4))];
+const board=new THREE.Mesh(new THREE.PlaneGeometry(1.4,.77),new THREE.MeshBasicMaterial({map:T.board}));board.position.set(0,1.65,-.6);scene.add(board,bx(.05,1.3,.05,M.wood,-.65,.65,-.62),bx(.05,1.3,.05,M.wood,.65,.65,-.62));
+const steel=new THREE.MeshStandardMaterial({color:0xb8bec4,metalness:.8,roughness:.35}),dark=new THREE.MeshStandardMaterial({color:0x22262b,roughness:.6}),
+yel=new THREE.MeshStandardMaterial({color:0xf5b700,roughness:.5}),blu=new THREE.MeshStandardMaterial({color:0x2a5fd6,roughness:.4,metalness:.2});
+const P=[{n:'Tablón',s:[1.2,.04,.14],m:'wood'},{n:'Viga',s:[1.5,.1,.1],m:'wood'},{n:'Bloque de concreto',s:[.4,.2,.2],m:'conc'},{n:'Panel de ladrillo',s:[.8,.5,.1],m:'brick'},{n:'Panel de vidrio',s:[.6,.6,.02],m:'glass'},{n:'Teja',s:[1,.03,.6],m:'tile'}];
+const bodies=[],pieceList=[],bbox=new THREE.Box3(),bb2=new THREE.Box3(),ray=new THREE.Raycaster(),q=new THREE.Quaternion();
+function addBody(m){m.userData.body=true;m.userData.v=0;m.userData.awake=true;m.userData.rest=0;scene.add(m);bodies.push(m);return m}
+function mkPiece(d){const m=new THREE.Mesh(new THREE.BoxGeometry(...d.s),M[d.m]);m.geometry.computeBoundingBox();m.castShadow=m.receiveShadow=true;m.userData.piece=true;pieceList.push(m);return m}
+const drillObj=(()=>{const g=new THREE.Group(),ch=cyl(.02,.05,steel,0,.03,-.13);g.add(bx(.04,.12,.05,dark,0,-.04,.03),bx(.05,.06,.14,yel,0,.03,-.03),ch,cyl(.004,.1,steel,0,.03,-.2));g.userData={tool:'drill',chuck:ch};return g})();
+const gun=(()=>{const g=new THREE.Group();g.add(bx(.035,.11,.045,dark,0,-.04,.03),bx(.045,.055,.17,blu,0,.03,-.05),cyl(.012,.06,steel,0,.03,-.17));g.userData={tool:'gun',kind:0};return g})();
+const lc=document.createElement('canvas');lc.width=256;lc.height=64;const lt=new THREE.CanvasTexture(lc);
+const lab=new THREE.Mesh(new THREE.PlaneGeometry(.12,.03),new THREE.MeshBasicMaterial({map:lt}));lab.position.set(0,.1,-.04);lab.rotation.x=-.5;gun.add(lab);
+function setKind(k){gun.userData.kind=k;const g=lc.getContext('2d');g.fillStyle='#1d2329';g.fillRect(0,0,256,64);g.fillStyle='#f5b700';g.font='bold 28px sans-serif';g.fillText(P[k].n,10,43);lt.needsUpdate=true}
+setKind(0);gun.position.set(-.4,.95,0);drillObj.position.set(.4,.95,.1);addBody(gun);addBody(drillObj);
+const ov=(a,b)=>Math.min(a.max.x,b.max.x)-Math.max(a.min.x,b.min.x)>.01&&Math.min(a.max.z,b.max.z)-Math.max(a.min.z,b.min.z)>.01;
+function step(b,dt){const u=b.userData;if(!u.awake||b.parent!==scene)return;b.updateMatrixWorld(true);const prev=bbox.setFromObject(b).min.y;u.v=Math.max(u.v-9.8*dt,-8);b.position.y+=u.v*dt;b.updateMatrixWorld(true);bbox.setFromObject(b);let fl=0;
+for(const s of statics)if(ov(bbox,s)&&prev>=s.max.y-.03)fl=Math.max(fl,s.max.y);
+for(const o of bodies)if(o!==b&&o.parent===scene){bb2.setFromObject(o);if(ov(bbox,bb2)&&prev>=bb2.max.y-.03)fl=Math.max(fl,bb2.max.y)}
+if(bbox.min.y<fl){b.position.y+=fl-bbox.min.y;u.v=0;if(++u.rest>5)u.awake=false}else u.rest=0}
+const wake=()=>bodies.forEach(o=>{o.userData.awake=true;o.userData.rest=0});
+const rootOf=o=>{while(!o.userData.body)o=o.parent;return o};
+function join(a,b){let ra=rootOf(a),rb=rootOf(b);if(ra===rb)return;if(rb.parent!==scene&&ra.parent===scene)[ra,rb]=[rb,ra];if(rb.parent!==scene)return;ra.attach(rb);bodies.splice(bodies.indexOf(rb),1);rb.userData.body=false;wake()}
+function hand(left){const g=new THREE.Group(),sk=new THREE.MeshStandardMaterial({color:0xd9a37e,roughness:.8}),f=[];g.add(bx(.08,.03,.09,sk));
+for(let i=0;i<4;i++){const p=new THREE.Group();p.position.set(-.03+i*.02,0,-.045);p.add(bx(.016,.016,.06,sk,0,0,-.03));g.add(p);f.push(p)}
+const t=new THREE.Group();t.position.set(left?.045:-.045,0,-.01);t.rotation.y=left?-.5:.5;t.add(bx(.018,.018,.05,sk,0,0,-.025));g.add(t);g.userData.f=f;return g}
+let ac,buzz;function audio(){try{ac=new AudioContext();const o=ac.createOscillator(),g=ac.createGain();o.type='sawtooth';o.frequency.value=95;g.gain.value=0;o.connect(g).connect(ac.destination);o.start();buzz=g.gain}catch(e){}}
+function blip(f,d=.15){try{const t=ac.currentTime,o=ac.createOscillator(),g=ac.createGain();o.type='triangle';o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f/3,t+d);g.gain.setValueAtTime(.25,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start();o.stop(t+d)}catch(e){}}
+const pulse=(h,a,ms)=>{try{h.gp.hapticActuators[0].pulse(a,ms)}catch(e){}};
+function tryGrab(h){const p=h.grip.getWorldPosition(V(0,0,0));let best=null,bd=.12;for(const b of bodies){if(b.parent!==scene)continue;const d=bbox.setFromObject(b).distanceToPoint(p);if(d<bd){bd=d;best=b}}
+if(!best)return;h.obj=best;h.grip.attach(best);if(best.userData.tool){best.position.set(0,0,0);best.rotation.set(0,0,0)}wake();pulse(h,.4,30)}
+function release(h){if(!h.obj)return;scene.attach(h.obj);h.obj.userData.v=0;h.obj=null;wake()}
+function fire(h){const g=h.obj,m=mkPiece(P[g.userData.kind]);g.updateMatrixWorld(true);m.position.copy(g.localToWorld(V(0,.03,-.45)));m.quaternion.copy(g.getWorldQuaternion(q));addBody(m);blip(520);pulse(h,.6,40)}
+const screwMat=steel;function mkScrew(){const g=new THREE.Group();g.add(new THREE.Mesh(new THREE.CylinderGeometry(.004,.003,.03,6),screwMat),new THREE.Mesh(new THREE.CylinderGeometry(.011,.011,.005,8),screwMat));g.children[0].position.y=-.015;g.children[1].position.y=.0025;return g}
+function stopDrill(h){if(h.dr){scene.remove(h.dr.s);h.dr=null}return false}
+function drill(h,dt){const d=h.obj,tip=d.localToWorld(V(0,.03,-.25)),dir=V(0,0,-1).applyQuaternion(d.getWorldQuaternion(q));
+ray.set(tip.clone().addScaledVector(dir,-.04),dir);ray.far=.08;const hit=ray.intersectObjects(pieceList,false)[0];
+if(!hit||(!h.dr&&h.last&&hit.point.distanceTo(h.last)<.04))return stopDrill(h);
+if(!h.dr||h.dr.o!==hit.object){stopDrill(h);const s=mkScrew();scene.add(s);h.dr={o:hit.object,s,p:0,pt:hit.point.clone(),dir:dir.clone()}}
+const r=h.dr;r.p+=dt/1.1;d.userData.chuck.rotation.z+=40*dt;
+r.s.position.copy(r.pt).addScaledVector(r.dir,-.03*(1-Math.min(r.p,1)));r.s.quaternion.setFromUnitVectors(V(0,1,0),r.dir.clone().negate());pulse(h,.25,20);
+if(r.p>=1){r.o.attach(r.s);for(const n of pieceList){if(n===r.o)continue;if(n.geometry.boundingBox.clone().expandByScalar(.03).containsPoint(n.worldToLocal(r.pt.clone())))join(r.o,n)}
+h.last=r.pt;h.dr=null;blip(900,.08);pulse(h,.8,80);return false}return true}
+const hands=[0,1].map(i=>{const ctrl=renderer.xr.getController(i),grip=renderer.xr.getControllerGrip(i),h={ctrl,grip,trig:0,sq:0,obj:null,pb:{},side:'',gp:null,hand:null,dr:null,last:null};rig.add(ctrl,grip);
+ctrl.addEventListener('connected',e=>{h.gp=e.data.gamepad;h.side=e.data.handedness});
+grip.addEventListener('connected',e=>{h.hand=hand(e.data.handedness==='left');grip.add(h.hand)});
+const dn=k=>{h[k]=1;if(h.obj){if(k==='trig'&&h.obj.userData.tool==='gun')fire(h)}else tryGrab(h)},
+up=k=>{h[k]=0;if(k==='trig')h.last=null;if(!h.trig&&!h.sq){stopDrill(h);release(h)}};
+ctrl.addEventListener('selectstart',()=>dn('trig'));ctrl.addEventListener('selectend',()=>up('trig'));
+ctrl.addEventListener('squeezestart',()=>dn('sq'));ctrl.addEventListener('squeezeend',()=>up('sq'));return h});
+const enterVR=async()=>{try{audio();const s=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','bounded-floor']});renderer.xr.setReferenceSpaceType('local-floor');await renderer.xr.setSession(s);$('intro').hidden=true}catch(e){$('note').textContent='No se pudo iniciar VR ('+(e.name||'error')+': '+(e.message||'')+'). Si dice SecurityError o NotAllowed, la vista previa bloquea VR.';$('vrmsg').hidden=false;$('vrmsg').textContent=$('note').textContent}};
+$('vr').onclick=$('vrbtn').onclick=enterVR;
+renderer.xr.addEventListener('sessionend',()=>{$('intro').hidden=false;$('vrbtn').hidden=false});
+renderer.xr.addEventListener('sessionstart',()=>{$('vrbtn').hidden=true;$('vrmsg').hidden=true});
+addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+(async()=>{let why='';try{if(!navigator.xr)why='Este navegador no tiene WebXR.';else if(!(await navigator.xr.isSessionSupported('immersive-vr')))why='Este navegador no detecta un visor VR.';else if(document.featurePolicy&&!document.featurePolicy.allowsFeature('xr-spatial-tracking'))why='La página está dentro de un marco que bloquea VR.'}catch(e){why='VR bloqueado: '+e.message}
+if(why){$('vrmsg').hidden=false;$('vrmsg').textContent=why+' Abre la página en una pestaña propia del navegador del visor.'}})();
+const clock=new THREE.Clock(),v1=V(0,0,0),v2=V(0,0,0);let snapT=0;
+renderer.setAnimationLoop(()=>{const dt=Math.min(clock.getDelta(),.05);scene.updateMatrixWorld(true);snapT-=dt;let dr=false;
+for(const h of hands){if(!h.gp)continue;const a=h.gp.axes,b=h.gp.buttons;
+if(h.hand)h.hand.userData.f.forEach(p=>p.rotation.x=-Math.max(b[0]?b[0].value:0,b[1]?b[1].value:0)*1.4);
+if(h.side==='left'&&(Math.abs(a[2])>.15||Math.abs(a[3])>.15)){cam.getWorldDirection(v1);v1.y=0;v1.normalize();v2.set(-v1.z,0,v1.x);rig.position.addScaledVector(v1,-a[3]*3*dt).addScaledVector(v2,a[2]*3*dt)}
+if(h.side==='right'&&Math.abs(a[2])>.7&&snapT<=0){rig.rotation.y-=Math.sign(a[2])*Math.PI/6;snapT=.3}
+for(const k of [4,5]){const on=!!(b[k]&&b[k].pressed);if(on&&!h.pb[k]&&h.obj&&h.obj.userData.tool==='gun'){setKind((gun.userData.kind+(k===4?1:P.length-1))%P.length);blip(700,.06)}h.pb[k]=on}
+if(h.obj&&h.obj.userData.tool==='drill'&&h.trig)dr=drill(h,dt)||dr;else stopDrill(h)}
+if(buzz)buzz.value=dr?.04:0;
+for(const b of bodies)step(b,dt);
+for(const c of clouds){c.position.x+=dt*1.5;if(c.position.x>170)c.position.x=-170}
+renderer.render(scene,cam)});
+</script></body></html>
